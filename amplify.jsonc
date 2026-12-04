@@ -1,4 +1,5 @@
 {
+  "name": "veroqa",
   "deploy": {
     "output_directory": "."
   },
