@@ -1,0 +1,11 @@
+{
+  "deploy": {
+    "output_directory": "."
+  },
+  "backend": {
+    "auth": {
+      "appName": "veroqa",
+      "emailAndPassword": { "enabled": true }
+    }
+  }
+}
