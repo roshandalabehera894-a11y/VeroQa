@@ -5,10 +5,7 @@
       "appName": "Veroqa",
       "emailAndPassword": { "enabled": true },
       "platform": {
-        "hostedUi": {
-          "enabled": true,
-          "trustedOrigins": ["https://veroqa.amplify.app"]
-        }
+        "hostedUi": { "enabled": true }
       }
     }
   }
