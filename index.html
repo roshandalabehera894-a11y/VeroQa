@@ -136,13 +136,44 @@
   var PUB_KEY     = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiIsImtpZCI6ImFtcGxpZnlnZW4zLWFwaWtleS1obWFjLXYxIn0.eyJqdGkiOiJrLWMzNjA4YTU2ZDFlMjk1N2M1NTRiZWFiZjE0ZDU4M2JhIiwiaHR0cHM6Ly9hbXBsaWZ5Z2VuMy5hd3MvY2xhaW1zL2FwaWtleV90eXBlIjoicHVibGlzaGFibGUiLCJodHRwczovL2FtcGxpZnlnZW4zLmF3cy9jbGFpbXMvYmFja2VuZF9pZCI6ImItYzZjNTMwNTQiLCJodHRwczovL2FtcGxpZnlnZW4zLmF3cy9jbGFpbXMvYnJhbmNoX2lkIjoiYnItYWQ2NjViYmUiLCJodHRwczovL2FtcGxpZnlnZW4zLmF3cy9jbGFpbXMvd3JhcHBlZC1rZXkiOiJBZ1I0SlpTa0JDZGxWeTJyQ1o0ZE1PdVlFQzZ5SVB0bHo4b21EZGZhVXJsRVNBb0FXd0FEQUFwaVlXTnJaVzVrWDJsa0FBcGlMV00yWXpVek1EVTBBQWxpY21GdVkyaGZhV1FBQzJKeUxXRmtOalkxWW1KbEFBTnFkR2tBSW1zdFl6TTJNRGhoTlRaa01XVXlPVFUzWXpVMU5HSmxZV0ptTVRSa05UZ3pZbUVBQVFBUllYZHpMV3R0Y3kxb2FXVnlZWEpqYUhrQUUyRndhV3RsZVMwd09ESXlOREV5TVRJME1EY0FYQWVWZy1pT1RUWjQ1UEplc2FSV0IzZWx0ejZyY2NBN3FYRGwwODNsaGhNNG9OSk9lNzJ5LUZnT3plOTJlVHNvTjNGNkZJWW9zRUxuRXBDaUhDMUNRRzhKaVVTdlQxNld4OUd6WV8wMHEtYUdmb2Q0d3REa3JCamZLRHBQQWdBQUVBQ3Vfd21NUnRFUHdzMWdLUVRHU0ZlVXluNkJMUTdYeWNCN1E3UFlNVEVneG1pU0MxUXAxWlV3LThSejUyMHBwOHJfX19fX0FBQUFBUUFBQUFBQUFBQUFBQUFBQVFBQUFDQW5Nb2ZFcVhQZ1JNaThZcWkzMW1zVkxEVEFNcGlfRTlFQllwdTRuSEtFbGkxR3ZXWHlsLWxmaHVvSFdOSW9aRGsifQ.xkyWJq_r-pKq_gziQhSGzBQwPKKCRiMvQKVpmpR5new';
 
   var params = new URLSearchParams(location.search);
-  if (!params.get('code') && !sessionStorage.getItem('amplify_authed')) {
+  var code   = params.get('code');
+
+  if (code) {
+    // Amplify returned a code after sign-in — exchange it for a token
+    fetch(BACKEND_URL + '/auth/token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'apikey': PUB_KEY
+      },
+      body: 'grant_type=authorization_code'
+        + '&code=' + encodeURIComponent(code)
+        + '&redirect_uri=' + encodeURIComponent('https://veroqa.amplify.app')
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      if (data.access_token) {
+        sessionStorage.setItem('amplify_token', data.access_token);
+        sessionStorage.setItem('amplify_authed', '1');
+        // Clean the ?code= from the URL
+        history.replaceState({}, '', location.pathname);
+      } else {
+        sessionStorage.removeItem('amplify_authed');
+        location.href = BACKEND_URL + '/auth/ui/sign-in'
+          + '?key=' + encodeURIComponent(PUB_KEY)
+          + '&redirect_uri=' + encodeURIComponent('https://veroqa.amplify.app');
+      }
+    })
+    .catch(function() {
+      location.href = BACKEND_URL + '/auth/ui/sign-in'
+        + '?key=' + encodeURIComponent(PUB_KEY)
+        + '&redirect_uri=' + encodeURIComponent('https://veroqa.amplify.app');
+    });
+  } else if (!sessionStorage.getItem('amplify_authed')) {
+    // Not signed in — redirect to sign-in page
     location.href = BACKEND_URL + '/auth/ui/sign-in'
       + '?key=' + encodeURIComponent(PUB_KEY)
       + '&redirect_uri=' + encodeURIComponent('https://veroqa.amplify.app');
-  } else {
-    sessionStorage.setItem('amplify_authed', '1');
-    history.replaceState({}, '', location.pathname);
   }
 </script>
 
