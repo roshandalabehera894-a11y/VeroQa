@@ -13,10 +13,12 @@
     #topBar { position: fixed; top: 0; left: 0; right: 0; background: linear-gradient(to bottom, rgba(0,0,0,0.85), transparent); padding: 20px; z-index: 3; text-align: center; }
     #topBar h1 { color: #00ff88; font-size: 22px; letter-spacing: 2px; }
     #topBar p { color: #aaaaaa; font-size: 12px; margin-top: 4px; }
+    #camLabel { position: fixed; top: 75px; left: 0; right: 0; text-align: center; z-index: 3; font-size: 12px; color: #ffaa00; }
     #bottomPanel { position: fixed; bottom: 0; left: 0; right: 0; background: linear-gradient(to top, rgba(0,0,0,0.97), transparent); padding: 16px; z-index: 3; }
     #btnRow { display: flex; justify-content: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
     button { border: none; padding: 12px 20px; font-size: 14px; border-radius: 25px; cursor: pointer; font-weight: bold; }
-    #scanBtn { background: #00ff88; color: black; font-size: 16px; padding: 14px 35px; }
+    #scanBtn  { background: #00ff88; color: black; font-size: 16px; padding: 14px 35px; }
+    #flipBtn  { background: #aa44ff; color: white; }
     #autoBtn  { background: #ffaa00; color: black; }
     #stopBtn  { background: #555555; color: white; }
     #speakBtn { background: #0088ff; color: white; }
@@ -35,12 +37,13 @@
 <body>
 
   <video id="video" autoplay playsinline muted></video>
-  <canvas id="canvas" width="1280" height="720"></canvas>
+  <canvas id="canvas" width="640" height="480"></canvas>
 
   <div id="topBar">
     <h1>VEROQA AI VISION</h1>
     <p>Powered by Amazon Rekognition + Polly</p>
   </div>
+  <div id="camLabel">📷 Front camera</div>
 
   <div id="bottomPanel">
     <div id="sceneBox">
@@ -51,8 +54,9 @@
     <div id="statusBar">Ready — tap Scan Now</div>
     <div id="btnRow">
       <button id="scanBtn"  onclick="doScan()">🔍 Scan Now</button>
+      <button id="flipBtn"  onclick="flipCamera()">🔄 Flip</button>
       <button id="autoBtn"  onclick="startAuto()">⟳ Auto</button>
-      <button id="stopBtn"  onclick="stopAuto()">■ Stop Auto</button>
+      <button id="stopBtn"  onclick="stopAuto()">■ Stop</button>
       <button id="speakBtn" onclick="manualSpeak()">🔊 Speak</button>
       <button id="muteBtn"  onclick="stopAudio()">⏹ Mute</button>
     </div>
@@ -68,15 +72,42 @@
     var autoTimer       = null;
     var lastDescription = '';
     var audio           = null;
+    var currentStream   = null;
+    var facingMode      = 'user';
+    var speakReady      = false;
+    var pendingSpeak    = null;
+    var videoEl         = document.getElementById('video');
 
-    // CAMERA — try back camera first, fall back to any camera
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-      .then(function(s) { document.getElementById('video').srcObject = s; })
-      .catch(function() {
-        navigator.mediaDevices.getUserMedia({ video: true })
-          .then(function(s) { document.getElementById('video').srcObject = s; })
-          .catch(function(e) { status('Camera: ' + e.message, 'e'); });
-      });
+    // Unlock audio on first tap anywhere — fixes browser autoplay block
+    document.addEventListener('touchstart', function unlockAudio() {
+      speakReady = true;
+      document.removeEventListener('touchstart', unlockAudio);
+      if (pendingSpeak) { doSpeak(pendingSpeak); pendingSpeak = null; }
+    }, { once: true });
+    document.addEventListener('click', function unlockAudioClick() {
+      speakReady = true;
+      document.removeEventListener('click', unlockAudioClick);
+      if (pendingSpeak) { doSpeak(pendingSpeak); pendingSpeak = null; }
+    }, { once: true });
+
+    function startCamera(mode) {
+      if (currentStream) currentStream.getTracks().forEach(function(t) { t.stop(); });
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: mode, width: 640, height: 480 } })
+        .then(function(s) {
+          currentStream = s;
+          videoEl.srcObject = s;
+          document.getElementById('camLabel').textContent =
+            mode === 'user' ? '📷 Front camera' : '📷 Back camera';
+        })
+        .catch(function(e) { status('Camera error: ' + e.message, 'e'); });
+    }
+
+    function flipCamera() {
+      facingMode = facingMode === 'user' ? 'environment' : 'user';
+      startCamera(facingMode);
+    }
+
+    startCamera(facingMode);
 
     function status(msg, t) {
       var el = document.getElementById('statusBar');
@@ -104,23 +135,25 @@
 
     function manualSpeak() {
       if (!lastDescription) { status('Scan first!', 'e'); return; }
+      speakReady = true;
       doSpeak(lastDescription);
     }
 
     function doSpeak(text) {
+      if (!speakReady) { pendingSpeak = text; status('Tap screen to enable audio, then tap Speak', ''); return; }
       stopAudio();
       AWS.config.credentials.get(function(err) {
-        if (err) { status('Auth error', 'e'); return; }
+        if (err) { status('Auth error: ' + err.message, 'e'); return; }
         new AWS.Polly().synthesizeSpeech({
           Text: text,
           OutputFormat: 'mp3',
           VoiceId: 'Joanna',
           Engine: 'standard'
         }, function(err, data) {
-          if (err) { status('Polly error: ' + err.code, 'e'); return; }
+          if (err) { status('Polly error: ' + err.code + ' ' + err.message, 'e'); return; }
           var blob = new Blob([new Uint8Array(data.AudioStream)], { type: 'audio/mpeg' });
           audio = new Audio(URL.createObjectURL(blob));
-          audio.play();
+          audio.play().catch(function(e) { status('Audio blocked — tap Speak button', 'e'); });
           audio.onended = function() { status('Done speaking', 'ok'); audio = null; };
         });
       });
@@ -131,7 +164,14 @@
       var h = new Date().getHours();
       d += 'Good ' + (h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening') + '. ';
 
-      if (raw.faces.length === 0) {
+      var ll = raw.labels.map(function(l) { return l.toLowerCase(); });
+      var labelsSeePerson = ll.some(function(l) {
+        return ['face','head','person','human','people','man','woman','boy','girl','child','adult'].indexOf(l) >= 0;
+      });
+
+      if (raw.faces.length === 0 && labelsSeePerson) {
+        d += 'I can see a person but could not get full details. Try moving closer or improving lighting. ';
+      } else if (raw.faces.length === 0) {
         d += 'No people visible in the scene. ';
       } else if (raw.faces.length === 1) {
         var f = raw.faces[0];
@@ -154,18 +194,18 @@
         });
       }
 
-      if (raw.labels.length > 0) {
-        var ll = raw.labels.map(function(l) { return l.toLowerCase(); });
-        if (ll.some(function(l) { return ['outdoors','nature','sky','tree','garden','park','road','street'].indexOf(l) >= 0; }))
-          d += 'You appear to be outside. ';
-        else if (ll.some(function(l) { return ['indoors','room','office','home','furniture','building'].indexOf(l) >= 0; }))
-          d += 'You appear to be inside. ';
-        if (ll.indexOf('night') >= 0 || ll.indexOf('darkness') >= 0) d += 'It appears to be nighttime. ';
-        if (ll.indexOf('sunlight') >= 0 || ll.indexOf('sunshine') >= 0) d += 'There is sunlight. ';
-        var skip = ['indoors','outdoors','nature','sunlight','night','room','sky','tree','darkness','sunshine','person','human','face'];
-        var objs = raw.labels.filter(function(l) { return skip.indexOf(l.toLowerCase()) < 0; }).slice(0, 5);
-        if (objs.length > 0) d += 'I can see ' + objs.join(', ') + '. ';
-      }
+      if (ll.some(function(l) { return ['outdoors','nature','sky','tree','garden','park','road','street'].indexOf(l) >= 0; }))
+        d += 'You appear to be outside. ';
+      else if (ll.some(function(l) { return ['indoors','room','office','home','furniture','building'].indexOf(l) >= 0; }))
+        d += 'You appear to be inside. ';
+      if (ll.indexOf('night') >= 0 || ll.indexOf('darkness') >= 0) d += 'It appears to be nighttime. ';
+      if (ll.indexOf('sunlight') >= 0 || ll.indexOf('sunshine') >= 0) d += 'There is sunlight. ';
+
+      var skip = ['indoors','outdoors','nature','sunlight','night','room','sky','tree',
+                  'darkness','sunshine','person','human','face','head','people',
+                  'man','woman','boy','girl','child','adult'];
+      var objs = raw.labels.filter(function(l) { return skip.indexOf(l.toLowerCase()) < 0; }).slice(0, 5);
+      if (objs.length > 0) d += 'I can also see ' + objs.join(', ') + '. ';
 
       if (raw.texts.length > 0)
         d += 'Text visible: ' + raw.texts.slice(0, 5).join('. ') + '. ';
@@ -175,26 +215,24 @@
 
     function doScan() {
       status('Scanning...', 's');
+      document.getElementById('sceneBox').style.display   = 'none';
+      document.getElementById('detailsBox').style.display = 'none';
+      document.getElementById('detailsBox').innerHTML     = '';
 
-      document.getElementById('sceneBox').style.display    = 'none';
-      document.getElementById('detailsBox').style.display  = 'none';
-      document.getElementById('detailsBox').innerHTML      = '';
-
-      var video  = document.getElementById('video');
       var canvas = document.getElementById('canvas');
-      canvas.getContext('2d').drawImage(video, 0, 0, 1280, 720);
+      canvas.getContext('2d').drawImage(videoEl, 0, 0, 640, 480);
 
       AWS.config.credentials.get(function(credErr) {
-        if (credErr) { status('Auth error — try again', 'e'); return; }
+        if (credErr) { status('Auth error: ' + credErr.message, 'e'); return; }
 
         canvas.toBlob(function(blob) {
           blob.arrayBuffer().then(function(buf) {
 
-            var imgBytes = { Image: { Bytes: new Uint8Array(buf) } };
-            var rek      = new AWS.Rekognition();
-            var html     = '';
-            var done     = 0;
-            var raw      = { faces: [], labels: [], texts: [] };
+            var imgBytes = new Uint8Array(buf);
+            var rek  = new AWS.Rekognition();
+            var html = '';
+            var done = 0;
+            var raw  = { faces: [], labels: [], texts: [] };
 
             function finish() {
               done++;
@@ -207,14 +245,16 @@
               document.getElementById('sceneText').innerHTML = desc;
               document.getElementById('sceneBox').style.display = 'block';
               lastDescription = desc;
-              status('Scan complete — tap Scan Now to scan again', 'ok');
-              doSpeak(desc);
+              status('Scan complete — tap 🔊 Speak to hear result', 'ok');
+              if (speakReady) doSpeak(desc);
+              else { pendingSpeak = desc; status('Scan complete — tap 🔊 Speak to hear result', 'ok'); }
             }
 
             // FACES
-            rek.detectFaces({ Image: imgBytes.Image, Attributes: ['ALL'] }, function(err, data) {
+            rek.detectFaces({ Image: { Bytes: imgBytes }, Attributes: ['ALL'] }, function(err, data) {
               if (err) {
-                html += '<p class="det-item"><span class="det-label">Faces:</span> ' + err.message + '</p>';
+                status('Rekognition error: ' + err.code, 'e');
+                html += '<p class="det-item"><span class="det-label">Faces ERROR:</span> ' + err.code + ': ' + err.message + '</p>';
               } else if (!data.FaceDetails || data.FaceDetails.length === 0) {
                 html += '<p class="det-item"><span class="det-label">Faces:</span> None detected</p>';
               } else {
@@ -241,18 +281,22 @@
             });
 
             // LABELS
-            rek.detectLabels({ Image: imgBytes.Image, MaxLabels: 15, MinConfidence: 70 }, function(err, data) {
-              if (!err && data.Labels && data.Labels.length > 0) {
+            rek.detectLabels({ Image: { Bytes: imgBytes }, MaxLabels: 15, MinConfidence: 60 }, function(err, data) {
+              if (err) {
+                html += '<p class="det-item"><span class="det-label">Labels ERROR:</span> ' + err.code + ': ' + err.message + '</p>';
+              } else if (data.Labels && data.Labels.length > 0) {
                 raw.labels = data.Labels.map(function(l) { return l.Name; });
                 html += '<p class="det-item"><span class="det-label">Scene:</span> ' +
-                  data.Labels.slice(0,6).map(function(l){ return l.Name + ' ' + Math.round(l.Confidence) + '%'; }).join(' | ') + '</p>';
+                  data.Labels.slice(0,8).map(function(l){ return l.Name + ' ' + Math.round(l.Confidence) + '%'; }).join(' | ') + '</p>';
               }
               finish();
             });
 
             // TEXT
-            rek.detectText({ Image: imgBytes.Image }, function(err, data) {
-              if (!err && data.TextDetections && data.TextDetections.length > 0) {
+            rek.detectText({ Image: { Bytes: imgBytes } }, function(err, data) {
+              if (err) {
+                html += '<p class="det-item"><span class="det-label">Text ERROR:</span> ' + err.code + ': ' + err.message + '</p>';
+              } else if (data.TextDetections && data.TextDetections.length > 0) {
                 var lines = [];
                 data.TextDetections.forEach(function(t) {
                   if (t.Type === 'LINE' && lines.indexOf(t.DetectedText) < 0) lines.push(t.DetectedText);
@@ -263,8 +307,8 @@
               finish();
             });
 
-          }).catch(function(e) { status('Image error — try again', 'e'); });
-        }, 'image/jpeg', 0.9);
+          }).catch(function(e) { status('Image error: ' + e.message, 'e'); });
+        }, 'image/jpeg', 0.85);
       });
     }
 
