@@ -6,7 +6,11 @@
   "backend": {
     "auth": {
       "appName": "veroqa",
-      "emailAndPassword": { "enabled": true }
+      "emailAndPassword": { "enabled": true },
+      "trustedOrigins": ["https://veroqa.amplify.app"],
+      "platform": {
+        "hostedUi": { "enabled": true }
+      }
     }
   }
 }
