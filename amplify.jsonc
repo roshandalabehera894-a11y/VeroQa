@@ -1,6 +1,5 @@
 {
-  "$schema": "https://schema.amplify.aws/amplify.jsonc",
-  "version": "1",
+  "name": "veroqa",
   "backend": {
     "auth": {
       "appName": "Veroqa",
