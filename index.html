@@ -24,7 +24,7 @@
     #sceneBox { background: rgba(0,20,0,0.9); border: 1px solid #00ff88; border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; display: none; }
     #sceneTitle { color: #00ff88; font-size: 11px; font-weight: bold; letter-spacing: 1px; margin-bottom: 6px; }
     #sceneText { color: #eeffee; font-size: 15px; line-height: 1.6; }
-    #detailsBox { background: rgba(0,0,0,0.8); border: 1px solid #333; border-radius: 12px; padding: 10px 14px; display: none; max-height: 120px; overflow-y: auto; margin-bottom: 10px; }
+    #detailsBox { background: rgba(0,0,0,0.8); border: 1px solid #333; border-radius: 12px; padding: 10px 14px; display: none; max-height: 100px; overflow-y: auto; margin-bottom: 10px; }
     .det-item { font-size: 12px; color: #ccc; padding: 3px 0; border-bottom: 1px solid #222; }
     .det-label { color: #00ff88; font-weight: bold; }
     #statusBar { text-align: center; font-size: 13px; color: #ffaa00; margin-bottom: 10px; min-height: 20px; }
@@ -35,7 +35,7 @@
 <body>
 
   <video id="video" autoplay playsinline muted></video>
-  <canvas id="canvas" width="640" height="480"></canvas>
+  <canvas id="canvas" width="1280" height="720"></canvas>
 
   <div id="topBar">
     <h1>VEROQA AI VISION</h1>
@@ -68,20 +68,13 @@
     var autoTimer       = null;
     var lastDescription = '';
     var audio           = null;
-    var videoReady      = false;
-    var videoEl         = document.getElementById('video');
 
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: 640, height: 480 } })
-      .then(function(s) {
-        videoEl.srcObject = s;
-        videoEl.onloadedmetadata = function() { videoReady = true; };
-      })
+    // CAMERA — try back camera first, fall back to any camera
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+      .then(function(s) { document.getElementById('video').srcObject = s; })
       .catch(function() {
-        navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } })
-          .then(function(s) {
-            videoEl.srcObject = s;
-            videoEl.onloadedmetadata = function() { videoReady = true; };
-          })
+        navigator.mediaDevices.getUserMedia({ video: true })
+          .then(function(s) { document.getElementById('video').srcObject = s; })
           .catch(function(e) { status('Camera: ' + e.message, 'e'); });
       });
 
@@ -138,17 +131,7 @@
       var h = new Date().getHours();
       d += 'Good ' + (h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening') + '. ';
 
-      var ll = raw.labels.map(function(l) { return l.toLowerCase(); });
-
-      // Check if labels detected a person even if detectFaces missed them
-      var labelsSeePerson = ll.some(function(l) {
-        return ['face','head','person','human','people','man','woman','boy','girl','child','adult'].indexOf(l) >= 0;
-      });
-
-      if (raw.faces.length === 0 && labelsSeePerson) {
-        // Labels see a person but detectFaces could not get full details
-        d += 'I can see a person, but could not get full details. Try moving the camera closer or improving the lighting. ';
-      } else if (raw.faces.length === 0) {
+      if (raw.faces.length === 0) {
         d += 'No people visible in the scene. ';
       } else if (raw.faces.length === 1) {
         var f = raw.faces[0];
@@ -171,22 +154,18 @@
         });
       }
 
-      // Environment context
-      if (ll.some(function(l) { return ['outdoors','nature','sky','tree','garden','park','road','street'].indexOf(l) >= 0; }))
-        d += 'You appear to be outside. ';
-      else if (ll.some(function(l) { return ['indoors','room','office','home','furniture','building'].indexOf(l) >= 0; }))
-        d += 'You appear to be inside. ';
-      if (ll.indexOf('night') >= 0 || ll.indexOf('darkness') >= 0) d += 'It appears to be nighttime. ';
-      if (ll.indexOf('sunlight') >= 0 || ll.indexOf('sunshine') >= 0) d += 'There is sunlight. ';
-
-      // Other objects — skip generic person/environment words
-      var skip = ['indoors','outdoors','nature','sunlight','night','room','sky','tree',
-                  'darkness','sunshine','person','human','face','head','people',
-                  'man','woman','boy','girl','child','adult'];
-      var objs = raw.labels.filter(function(l) {
-        return skip.indexOf(l.toLowerCase()) < 0;
-      }).slice(0, 5);
-      if (objs.length > 0) d += 'I can also see ' + objs.join(', ') + '. ';
+      if (raw.labels.length > 0) {
+        var ll = raw.labels.map(function(l) { return l.toLowerCase(); });
+        if (ll.some(function(l) { return ['outdoors','nature','sky','tree','garden','park','road','street'].indexOf(l) >= 0; }))
+          d += 'You appear to be outside. ';
+        else if (ll.some(function(l) { return ['indoors','room','office','home','furniture','building'].indexOf(l) >= 0; }))
+          d += 'You appear to be inside. ';
+        if (ll.indexOf('night') >= 0 || ll.indexOf('darkness') >= 0) d += 'It appears to be nighttime. ';
+        if (ll.indexOf('sunlight') >= 0 || ll.indexOf('sunshine') >= 0) d += 'There is sunlight. ';
+        var skip = ['indoors','outdoors','nature','sunlight','night','room','sky','tree','darkness','sunshine','person','human','face'];
+        var objs = raw.labels.filter(function(l) { return skip.indexOf(l.toLowerCase()) < 0; }).slice(0, 5);
+        if (objs.length > 0) d += 'I can see ' + objs.join(', ') + '. ';
+      }
 
       if (raw.texts.length > 0)
         d += 'Text visible: ' + raw.texts.slice(0, 5).join('. ') + '. ';
@@ -195,18 +174,15 @@
     }
 
     function doScan() {
-      if (!videoReady) {
-        status('Camera not ready yet — wait a moment', 'e');
-        return;
-      }
-
       status('Scanning...', 's');
-      document.getElementById('sceneBox').style.display   = 'none';
-      document.getElementById('detailsBox').style.display = 'none';
-      document.getElementById('detailsBox').innerHTML     = '';
 
+      document.getElementById('sceneBox').style.display    = 'none';
+      document.getElementById('detailsBox').style.display  = 'none';
+      document.getElementById('detailsBox').innerHTML      = '';
+
+      var video  = document.getElementById('video');
       var canvas = document.getElementById('canvas');
-      canvas.getContext('2d').drawImage(videoEl, 0, 0, 640, 480);
+      canvas.getContext('2d').drawImage(video, 0, 0, 1280, 720);
 
       AWS.config.credentials.get(function(credErr) {
         if (credErr) { status('Auth error — try again', 'e'); return; }
@@ -214,11 +190,11 @@
         canvas.toBlob(function(blob) {
           blob.arrayBuffer().then(function(buf) {
 
-            var imgBytes = new Uint8Array(buf);
-            var rek  = new AWS.Rekognition();
-            var html = '';
-            var done = 0;
-            var raw  = { faces: [], labels: [], texts: [] };
+            var imgBytes = { Image: { Bytes: new Uint8Array(buf) } };
+            var rek      = new AWS.Rekognition();
+            var html     = '';
+            var done     = 0;
+            var raw      = { faces: [], labels: [], texts: [] };
 
             function finish() {
               done++;
@@ -235,12 +211,12 @@
               doSpeak(desc);
             }
 
-            // FACES — MinConfidence 50 catches faces at angles and in low light
-            rek.detectFaces({ Image: { Bytes: imgBytes }, Attributes: ['ALL'] }, function(err, data) {
+            // FACES
+            rek.detectFaces({ Image: imgBytes.Image, Attributes: ['ALL'] }, function(err, data) {
               if (err) {
                 html += '<p class="det-item"><span class="det-label">Faces:</span> ' + err.message + '</p>';
               } else if (!data.FaceDetails || data.FaceDetails.length === 0) {
-                html += '<p class="det-item"><span class="det-label">Faces:</span> None detected (try moving closer)</p>';
+                html += '<p class="det-item"><span class="det-label">Faces:</span> None detected</p>';
               } else {
                 data.FaceDetails.forEach(function(face, i) {
                   var emo = face.Emotions.slice().sort(function(a,b){ return b.Confidence - a.Confidence; })[0];
@@ -265,17 +241,17 @@
             });
 
             // LABELS
-            rek.detectLabels({ Image: { Bytes: imgBytes }, MaxLabels: 15, MinConfidence: 55 }, function(err, data) {
+            rek.detectLabels({ Image: imgBytes.Image, MaxLabels: 15, MinConfidence: 70 }, function(err, data) {
               if (!err && data.Labels && data.Labels.length > 0) {
                 raw.labels = data.Labels.map(function(l) { return l.Name; });
                 html += '<p class="det-item"><span class="det-label">Scene:</span> ' +
-                  data.Labels.slice(0,8).map(function(l){ return l.Name + ' ' + Math.round(l.Confidence) + '%'; }).join(' | ') + '</p>';
+                  data.Labels.slice(0,6).map(function(l){ return l.Name + ' ' + Math.round(l.Confidence) + '%'; }).join(' | ') + '</p>';
               }
               finish();
             });
 
             // TEXT
-            rek.detectText({ Image: { Bytes: imgBytes } }, function(err, data) {
+            rek.detectText({ Image: imgBytes.Image }, function(err, data) {
               if (!err && data.TextDetections && data.TextDetections.length > 0) {
                 var lines = [];
                 data.TextDetections.forEach(function(t) {
@@ -288,7 +264,7 @@
             });
 
           }).catch(function(e) { status('Image error — try again', 'e'); });
-        }, 'image/jpeg', 0.8);
+        }, 'image/jpeg', 0.9);
       });
     }
 
