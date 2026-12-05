@@ -1,13 +1,8 @@
 {
-  "name": "veroqa",
-  "deploy": {
-    "output_directory": "."
-  },
   "backend": {
     "auth": {
-      "appName": "veroqa",
+      "appName": "Veroqa",
       "emailAndPassword": { "enabled": true },
-      "trustedOrigins": ["https://veroqa.amplify.app"],
       "platform": {
         "hostedUi": { "enabled": true }
       }
