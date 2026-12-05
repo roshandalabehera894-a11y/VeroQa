@@ -3,10 +3,7 @@
   "backend": {
     "auth": {
       "appName": "Veroqa",
-      "emailAndPassword": { "enabled": true },
-      "platform": {
-        "hostedUi": { "enabled": true }
-      }
+      "emailAndPassword": { "enabled": true }
     }
   }
 }
