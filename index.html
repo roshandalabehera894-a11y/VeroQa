@@ -130,6 +130,21 @@
   </style>
 </head>
 <body>
+<script>
+  // ── AMPLIFY LOGIN GATE ──
+  var BACKEND_URL = 'https://prod--veroqa.backend.amplify.app';
+  var PUB_KEY     = 'k-c3608a56d1e2957c554beabf14d583ba';
+
+  var params = new URLSearchParams(location.search);
+  if (!params.get('code') && !sessionStorage.getItem('amplify_authed')) {
+    location.href = BACKEND_URL + '/auth/ui/sign-in'
+      + '?client_id=' + encodeURIComponent(PUB_KEY)
+      + '&redirect_uri=' + encodeURIComponent('https://veroqa.amplify.app');
+  } else {
+    sessionStorage.setItem('amplify_authed', '1');
+    history.replaceState({}, '', location.pathname);
+  }
+</script>
 
   <video id="video" autoplay playsinline muted></video>
   <canvas id="canvas" width="1280" height="720"></canvas>
@@ -148,7 +163,7 @@
 
     <div id="detailsBox"></div>
 
-    <div id="statusBar">Ready — tap Scan Now</div>
+    <div id="statusBar">Ready - tap Scan Now</div>
 
     <div id="btnRow">
       <button id="scanBtn"  onclick="doScan()">🔍 Scan Now</button>
@@ -281,21 +296,18 @@
       return d;
     }
 
-    // ── MAIN SCAN — no locking, always works ──
+    // ── MAIN SCAN ──
     function doScan() {
       status('Scanning...', 's');
 
-      // Reset display
       document.getElementById('sceneBox').style.display    = 'none';
       document.getElementById('detailsBox').style.display  = 'none';
       document.getElementById('detailsBox').innerHTML      = '';
 
-      // Capture frame
       var video  = document.getElementById('video');
       var canvas = document.getElementById('canvas');
       canvas.getContext('2d').drawImage(video, 0, 0, 1280, 720);
 
-      // Get credentials then call Rekognition
       AWS.config.credentials.get(function(credErr) {
         if (credErr) {
           status('Auth error — try again', 'e');
@@ -311,26 +323,21 @@
             var done     = 0;
             var raw      = { faces: [], labels: [], texts: [] };
 
-            // Called when all 3 API calls finish
             function finish() {
               done++;
-              if (done < 3) return;   // wait for all 3
+              if (done < 3) return;
 
-              // Show details
               if (html) {
                 document.getElementById('detailsBox').innerHTML = html;
                 document.getElementById('detailsBox').style.display = 'block';
               }
 
-              // Build and show description
               var desc = buildDesc(raw);
               document.getElementById('sceneText').innerHTML = desc;
               document.getElementById('sceneBox').style.display = 'block';
               lastDescription = desc;
 
               status('Scan complete — tap Scan Now to scan again', 'ok');
-
-              // Speak it
               doSpeak(desc);
             }
 
