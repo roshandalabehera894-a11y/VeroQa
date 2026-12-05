@@ -5,60 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Veroqa - AI Vision</title>
   <script src="https://sdk.amazonaws.com/js/aws-sdk-2.1400.0.min.js"></script>
-  <script type="module">
-    import { createBackendClient } from 'https://cdn.jsdelivr.net/npm/@aws-amplifygen3/backend-client-js@latest/+esm';
-    import { createAuthClient }    from 'https://cdn.jsdelivr.net/npm/@aws-amplifygen3/auth-js@latest/+esm';
-
-    var BACKEND_URL = 'https://prod--veroqa.backend.amplify.app';
-    var PUB_KEY     = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiIsImtpZCI6ImFtcGxpZnlnZW4zLWFwaWtleS1obWFjLXYxIn0.eyJqdGkiOiJrLWMzNjA4YTU2ZDFlMjk1N2M1NTRiZWFiZjE0ZDU4M2JhIiwiaHR0cHM6Ly9hbXBsaWZ5Z2VuMy5hd3MvY2xhaW1zL2FwaWtleV90eXBlIjoicHVibGlzaGFibGUiLCJodHRwczovL2FtcGxpZnlnZW4zLmF3cy9jbGFpbXMvYmFja2VuZF9pZCI6ImItYzZjNTMwNTQiLCJodHRwczovL2FtcGxpZnlnZW4zLmF3cy9jbGFpbXMvYnJhbmNoX2lkIjoiYnItYWQ2NjViYmUiLCJodHRwczovL2FtcGxpZnlnZW4zLmF3cy9jbGFpbXMvd3JhcHBlZC1rZXkiOiJBZ1I0SlpTa0JDZGxWeTJyQ1o0ZE1PdVlFQzZ5SVB0bHo4b21EZGZhVXJsRVNBb0FXd0FEQUFwaVlXTnJaVzVrWDJsa0FBcGlMV00yWXpVek1EVTBBQWxpY21GdVkyaGZhV1FBQzJKeUxXRmtOalkxWW1KbEFBTnFkR2tBSW1zdFl6TTJNRGhoTlRaa01XVXlPVFUzWXpVMU5HSmxZV0ptTVRSa05UZ3pZbUVBQVFBUllYZHpMV3R0Y3kxb2FXVnlZWEpqYUhrQUUyRndhV3RsZVMwd09ESXlOREV5TVRJME1EY0FYQWVWZy1pT1RUWjQ1UEplc2FSV0IzZWx0ejZyY2NBN3FYRGwwODNsaGhNNG9OSk9lNzJ5LUZnT3plOTJlVHNvTjNGNkZJWW9zRUxuRXBDaUhDMUNRRzhKaVVTdlQxNld4OUd6WV8wMHEtYUdmb2Q0d3REa3JCamZLRHBQQWdBQUVBQ3Vfd21NUnRFUHdzMWdLUVRHU0ZlVXluNkJMUTdYeWNCN1E3UFlNVEVneG1pU0MxUXAxWlV3LThSejUyMHBwOHJfX19fX0FBQUFBUUFBQUFBQUFBQUFBQUFBQVFBQUFDQW5Nb2ZFcVhQZ1JNaThZcWkzMW1zVkxEVEFNcGlfRTlFQllwdTRuSEtFbGkxR3ZXWHlsLWxmaHVvSFdOSW9aRGsifQ.xkyWJq_r-pKq_gziQhSGzBQwPKKCRiMvQKVpmpR5new';
-
-    const backend = createBackendClient({ url: BACKEND_URL, apiKey: PUB_KEY });
-    const auth    = createAuthClient({ backend });
-
-    async function init() {
-      // Let the auth client handle any ?code= in the URL automatically
-      await auth.handleRedirectCallback();
-
-      const { data: { session } } = await auth.getSession();
-
-      if (!session) {
-        // Not signed in — go to sign-in page
-        const { data: { url } } = await auth.signIn.hostedUI({
-          redirectUri: 'https://veroqa.amplify.app'
-        });
-        location.href = url;
-      } else {
-        // Signed in — show the app
-        document.getElementById('app').style.display = 'block';
-        startCamera();
-      }
-    }
-
-    init().catch(function(e) {
-      console.error('Auth error', e);
-    });
-
-    window.signOut = async function() {
-      await auth.signOut();
-      location.reload();
-    };
-
-    window.startCamera = function() {
-      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-        .then(function(s) { document.getElementById('video').srcObject = s; })
-        .catch(function() {
-          navigator.mediaDevices.getUserMedia({ video: true })
-            .then(function(s) { document.getElementById('video').srcObject = s; })
-            .catch(function(e) { status('Camera: ' + e.message, 'e'); });
-        });
-    };
-  </script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: Arial, sans-serif; background: #000; color: white; height: 100vh; overflow: hidden; }
     #video { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 1; }
     #canvas { display: none; }
-    #app { display: none; }
     #topBar {
       position: fixed; top: 0; left: 0; right: 0;
       background: linear-gradient(to bottom, rgba(0,0,0,0.85), transparent);
@@ -99,45 +50,103 @@
     #statusBar { text-align: center; font-size: 13px; color: #ffaa00; margin-bottom: 10px; min-height: 20px; }
     .pulse { animation: pulse 0.8s infinite; }
     @keyframes pulse { 0% { opacity:1; } 50% { opacity:0.2; } 100% { opacity:1; } }
+    #loadingScreen {
+      position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+      background: #000; display: flex; align-items: center; justify-content: center;
+      z-index: 100; flex-direction: column; gap: 16px;
+    }
+    #loadingScreen p { color: #00ff88; font-size: 16px; letter-spacing: 2px; }
+    #loadingDot { width: 12px; height: 12px; background: #00ff88; border-radius: 50%; animation: pulse 0.8s infinite; }
   </style>
 </head>
 <body>
 
-  <div id="app">
-    <video id="video" autoplay playsinline muted></video>
-    <canvas id="canvas" width="1280" height="720"></canvas>
+  <!-- Loading screen shown while auth is checked -->
+  <div id="loadingScreen">
+    <div id="loadingDot"></div>
+    <p>VEROQA AI VISION</p>
+  </div>
 
-    <button id="signOutBtn" onclick="signOut()">Sign out</button>
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="canvas" width="1280" height="720"></canvas>
 
-    <div id="topBar">
-      <h1>VEROQA AI VISION</h1>
-      <p>Powered by Amazon Rekognition + Polly</p>
+  <button id="signOutBtn" onclick="doSignOut()" style="display:none">Sign out</button>
+
+  <div id="topBar" style="display:none">
+    <h1>VEROQA AI VISION</h1>
+    <p>Powered by Amazon Rekognition + Polly</p>
+  </div>
+
+  <div id="bottomPanel" style="display:none">
+    <div id="sceneBox">
+      <div id="sceneTitle">🧠 AI SCENE ANALYSIS</div>
+      <div id="sceneText"></div>
     </div>
-
-    <div id="bottomPanel">
-      <div id="sceneBox">
-        <div id="sceneTitle">🧠 AI SCENE ANALYSIS</div>
-        <div id="sceneText"></div>
-      </div>
-      <div id="detailsBox"></div>
-      <div id="statusBar">Ready - tap Scan Now</div>
-      <div id="btnRow">
-        <button id="scanBtn"  onclick="doScan()">🔍 Scan Now</button>
-        <button id="autoBtn"  onclick="startAuto()">⟳ Auto</button>
-        <button id="stopBtn"  onclick="stopAuto()">■ Stop Auto</button>
-        <button id="speakBtn" onclick="manualSpeak()">🔊 Speak</button>
-        <button id="muteBtn"  onclick="stopAudio()">⏹ Mute</button>
-      </div>
+    <div id="detailsBox"></div>
+    <div id="statusBar">Ready - tap Scan Now</div>
+    <div id="btnRow">
+      <button id="scanBtn"  onclick="doScan()">🔍 Scan Now</button>
+      <button id="autoBtn"  onclick="startAuto()">⟳ Auto</button>
+      <button id="stopBtn"  onclick="stopAuto()">■ Stop Auto</button>
+      <button id="speakBtn" onclick="manualSpeak()">🔊 Speak</button>
+      <button id="muteBtn"  onclick="stopAudio()">⏹ Mute</button>
     </div>
   </div>
 
   <script>
+    // ── CONFIG ──
+    var SIGN_IN_URL = 'https://prod--veroqa.backend.amplify.app/auth/ui/sign-in'
+                   + '?key=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiIsImtpZCI6ImFtcGxpZnlnZW4zLWFwaWtleS1obWFjLXYxIn0.eyJqdGkiOiJrLWMzNjA4YTU2ZDFlMjk1N2M1NTRiZWFiZjE0ZDU4M2JhIiwiaHR0cHM6Ly9hbXBsaWZ5Z2VuMy5hd3MvY2xhaW1zL2FwaWtleV90eXBlIjoicHVibGlzaGFibGUiLCJodHRwczovL2FtcGxpZnlnZW4zLmF3cy9jbGFpbXMvYmFja2VuZF9pZCI6ImItYzZjNTMwNTQiLCJodHRwczovL2FtcGxpZnlnZW4zLmF3cy9jbGFpbXMvYnJhbmNoX2lkIjoiYnItYWQ2NjViYmUiLCJodHRwczovL2FtcGxpZnlnZW4zLmF3cy9jbGFpbXMvd3JhcHBlZC1rZXkiOiJBZ1I0SlpTa0JDZGxWeTJyQ1o0ZE1PdVlFQzZ5SVB0bHo4b21EZGZhVXJsRVNBb0FXd0FEQUFwaVlXTnJaVzVrWDJsa0FBcGlMV00yWXpVek1EVTBBQWxpY21GdVkyaGZhV1FBQzJKeUxXRmtOalkxWW1KbEFBTnFkR2tBSW1zdFl6TTJNRGhoTlRaa01XVXlPVFUzWXpVMU5HSmxZV0ptTVRSa05UZ3pZbUVBQVFBUllYZHpMV3R0Y3kxb2FXVnlZWEpqYUhrQUUyRndhV3RsZVMwd09ESXlOREV5TVRJME1EY0FYQWVWZy1pT1RUWjQ1UEplc2FSV0IzZWx0ejZyY2NBN3FYRGwwODNsaGhNNG9OSk9lNzJ5LUZnT3plOTJlVHNvTjNGNkZJWW9zRUxuRXBDaUhDMUNRRzhKaVVTdlQxNld4OUd6WV8wMHEtYUdmb2Q0d3REa3JCamZLRHBQQWdBQUVBQ3Vfd21NUnRFUHdzMWdLUVRHU0ZlVXluNkJMUTdYeWNCN1E3UFlNVEVneG1pU0MxUXAxWlV3LThSejUyMHBwOHJfX19fX0FBQUFBUUFBQUFBQUFBQUFBQUFBQVFBQUFDQW5Nb2ZFcVhQZ1JNaThZcWkzMW1zVkxEVEFNcGlfRTlFQllwdTRuSEtFbGkxR3ZXWHlsLWxmaHVvSFdOSW9aRGsifQ.xkyWJq_r-pKq_gziQhSGzBQwPKKCRiMvQKVpmpR5new'
+                   + '&redirect_uri=' + encodeURIComponent('https://veroqa.amplify.app');
+
+    // ── AUTH CHECK ──
+    // Amplify returns ?authed=1 after a successful sign-in
+    var params = new URLSearchParams(location.search);
+
+    if (params.get('authed') === '1') {
+      // Coming back from sign-in — mark as authenticated and clean URL
+      sessionStorage.setItem('veroqa_authed', '1');
+      history.replaceState({}, '', location.pathname);
+    }
+
+    if (sessionStorage.getItem('veroqa_authed') === '1') {
+      // Already authenticated — show the app
+      showApp();
+    } else {
+      // Not authenticated — go to sign-in
+      location.href = SIGN_IN_URL;
+    }
+
+    function showApp() {
+      document.getElementById('loadingScreen').style.display  = 'none';
+      document.getElementById('topBar').style.display         = 'block';
+      document.getElementById('bottomPanel').style.display    = 'block';
+      document.getElementById('signOutBtn').style.display     = 'block';
+      startCamera();
+    }
+
+    function doSignOut() {
+      sessionStorage.removeItem('veroqa_authed');
+      location.href = SIGN_IN_URL;
+    }
+
+    // ── AWS SETUP ──
     AWS.config.region = 'ap-southeast-2';
     AWS.config.credentials = new AWS.CognitoIdentityCredentials({
       IdentityPoolId: 'ap-southeast-2:70bb461a-6591-4d3c-9866-1347fb848794'
     });
 
     var autoTimer = null, lastDescription = '', audio = null;
+
+    function startCamera() {
+      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        .then(function(s) { document.getElementById('video').srcObject = s; })
+        .catch(function() {
+          navigator.mediaDevices.getUserMedia({ video: true })
+            .then(function(s) { document.getElementById('video').srcObject = s; })
+            .catch(function(e) { status('Camera: ' + e.message, 'e'); });
+        });
+    }
 
     function status(msg, t) {
       var el = document.getElementById('statusBar');
@@ -224,7 +233,7 @@
       document.getElementById('sceneBox').style.display   = 'none';
       document.getElementById('detailsBox').style.display = 'none';
       document.getElementById('detailsBox').innerHTML     = '';
-      var video = document.getElementById('video');
+      var video  = document.getElementById('video');
       var canvas = document.getElementById('canvas');
       canvas.getContext('2d').drawImage(video, 0, 0, 1280, 720);
       AWS.config.credentials.get(function(credErr) {
