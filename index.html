@@ -120,7 +120,7 @@
       AWS.config.credentials.get(function(err) {
         if (err) { status('Auth error', 'e'); return; }
         new AWS.Polly().synthesizeSpeech({
-          Text: text, OutputFormat: 'mp3', VoiceId: 'Joanna', Engine: 'neural'
+          Text: text, OutputFormat: 'mp3', VoiceId: 'Joanna', Engine: 'standard'
         }, function(err, data) {
           if (err) { status('Polly error: ' + err.code, 'e'); return; }
           var blob = new Blob([new Uint8Array(data.AudioStream)], { type: 'audio/mpeg' });
@@ -175,16 +175,21 @@
       document.getElementById('sceneBox').style.display   = 'none';
       document.getElementById('detailsBox').style.display = 'none';
       document.getElementById('detailsBox').innerHTML     = '';
+
       var video  = document.getElementById('video');
       var canvas = document.getElementById('canvas');
       canvas.getContext('2d').drawImage(video, 0, 0, 1280, 720);
+
       AWS.config.credentials.get(function(credErr) {
         if (credErr) { status('Auth error — try again', 'e'); return; }
+
         canvas.toBlob(function(blob) {
           blob.arrayBuffer().then(function(buf) {
-            var imgBytes = { Image: { Bytes: new Uint8Array(buf) } };
-            var rek = new AWS.Rekognition();
+            var imageBytes = new Uint8Array(buf);
+            var rek  = new AWS.Rekognition();
             var html = '', done = 0, raw = { faces: [], labels: [], texts: [] };
+
+            // ── finish() is ALWAYS called in every callback ──
             function finish() {
               done++;
               if (done < 3) return;
@@ -199,9 +204,11 @@
               status('Scan complete — tap Scan Now to scan again', 'ok');
               doSpeak(desc);
             }
-            rek.detectFaces({ Image: imgBytes.Image, Attributes: ['ALL'] }, function(err, data) {
+
+            // ── FACES ──
+            rek.detectFaces({ Image: { Bytes: imageBytes }, Attributes: ['ALL'] }, function(err, data) {
               if (err) {
-                html += '<p class="det-item"><span class="det-label">Faces:</span> ' + err.message + '</p>';
+                html += '<p class="det-item"><span class="det-label">Faces:</span> Error: ' + err.message + '</p>';
               } else if (!data.FaceDetails || data.FaceDetails.length === 0) {
                 html += '<p class="det-item"><span class="det-label">Faces:</span> None detected</p>';
               } else {
@@ -210,32 +217,40 @@
                   var age = face.AgeRange.Low + '-' + face.AgeRange.High;
                   raw.faces.push({
                     age: age, emotion: emo.Name.toLowerCase(),
-                    smile: face.Smile && face.Smile.Value,
-                    eyesOpen: face.EyesOpen && face.EyesOpen.Value,
-                    gender: face.Gender ? face.Gender.Value.toLowerCase() : null,
-                    glasses: face.Eyeglasses && face.Eyeglasses.Value,
+                    smile:      face.Smile      && face.Smile.Value,
+                    eyesOpen:   face.EyesOpen   && face.EyesOpen.Value,
+                    gender:     face.Gender     ? face.Gender.Value.toLowerCase() : null,
+                    glasses:    face.Eyeglasses && face.Eyeglasses.Value,
                     sunglasses: face.Sunglasses && face.Sunglasses.Value,
-                    beard: face.Beard && face.Beard.Value
+                    beard:      face.Beard      && face.Beard.Value
                   });
                   html += '<p class="det-item"><span class="det-label">Face ' + (i+1) + ':</span> ' +
                     emo.Name + ' (' + Math.round(emo.Confidence) + '%) | Age: ' + age +
-                    ' | Smile: ' + (face.Smile.Value ? 'Yes' : 'No') +
-                    ' | Eyes: ' + (face.EyesOpen.Value ? 'Open' : 'Closed') +
+                    ' | Smile: '   + (face.Smile.Value      ? 'Yes' : 'No') +
+                    ' | Eyes: '    + (face.EyesOpen.Value   ? 'Open' : 'Closed') +
                     ' | Glasses: ' + (face.Eyeglasses.Value ? 'Yes' : 'No') + '</p>';
                 });
               }
-              finish();
+              finish(); // ← always called
             });
-            rek.detectLabels({ Image: imgBytes.Image, MaxLabels: 15, MinConfidence: 70 }, function(err, data) {
-              if (!err && data.Labels && data.Labels.length > 0) {
+
+            // ── LABELS ──
+            rek.detectLabels({ Image: { Bytes: imageBytes }, MaxLabels: 15, MinConfidence: 70 }, function(err, data) {
+              if (err) {
+                html += '<p class="det-item"><span class="det-label">Scene:</span> Error: ' + err.message + '</p>';
+              } else if (data.Labels && data.Labels.length > 0) {
                 raw.labels = data.Labels.map(function(l) { return l.Name; });
                 html += '<p class="det-item"><span class="det-label">Scene:</span> ' +
                   data.Labels.slice(0,6).map(function(l){ return l.Name + ' ' + Math.round(l.Confidence) + '%'; }).join(' | ') + '</p>';
               }
-              finish();
+              finish(); // ← always called
             });
-            rek.detectText({ Image: imgBytes.Image }, function(err, data) {
-              if (!err && data.TextDetections && data.TextDetections.length > 0) {
+
+            // ── TEXT ──
+            rek.detectText({ Image: { Bytes: imageBytes } }, function(err, data) {
+              if (err) {
+                html += '<p class="det-item"><span class="det-label">Text:</span> Error: ' + err.message + '</p>';
+              } else if (data.TextDetections && data.TextDetections.length > 0) {
                 var lines = [];
                 data.TextDetections.forEach(function(t) {
                   if (t.Type === 'LINE' && lines.indexOf(t.DetectedText) < 0) lines.push(t.DetectedText);
@@ -243,9 +258,10 @@
                 raw.texts = lines;
                 html += '<p class="det-item"><span class="det-label">Text:</span> ' + lines.join(' | ') + '</p>';
               }
-              finish();
+              finish(); // ← always called
             });
-          }).catch(function() { status('Image error — try again', 'e'); });
+
+          }).catch(function(e) { status('Image error: ' + e.message, 'e'); });
         }, 'image/jpeg', 0.9);
       });
     }
