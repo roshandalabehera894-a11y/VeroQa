@@ -5,13 +5,13 @@
 **AI-powered vision assistant designed for visually impaired users — scans scenes via camera and speaks natural descriptions aloud.**
 
 [![Launch Live App](https://img.shields.io/badge/Launch%20Live%20App-veroqa.amplify.app-6366F1?style=for-the-badge&logo=awsamplify&logoColor=white)](https://veroqa.amplify.app/)
-[![Download Android APK](https://img.shields.io/badge/Download%20Android%20APK-11.6%20MB-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/roshandalabehera894-a11y/VeroQa/raw/main/app-debug.apk)
+[![Download Android APK](https://img.shields.io/badge/Download%20Android%20APK-11.6%20MB-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/roshandalabehera894-a11y/VeroQa/raw/main/VeroQa.apk)
 [![Hosted on AWS Amplify](https://img.shields.io/badge/AWS%20Amplify-Gen%203-FF9900?style=for-the-badge&logo=awsamplify&logoColor=white)](https://aws.amazon.com/amplify/)
 [![Amazon Rekognition](https://img.shields.io/badge/Amazon-Rekognition-2563EB?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/rekognition/)
 [![Amazon Polly](https://img.shields.io/badge/Amazon-Polly-10B981?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/polly/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](./LICENSE)
 
-**Version 3.0** · [Open Live Web App](https://veroqa.amplify.app/) · [Download Android APK](https://github.com/roshandalabehera894-a11y/VeroQa/raw/main/app-debug.apk) · [Report a Bug](../../issues) · [Request a Feature](../../issues)
+**Version 3.0** · [Open Live Web App](https://veroqa.amplify.app/) · [Download Android APK](https://github.com/roshandalabehera894-a11y/VeroQa/raw/main/VeroQa.apk) · [Report a Bug](../../issues) · [Request a Feature](../../issues)
 
 </div>
 
@@ -31,13 +31,13 @@ Try VeroQA directly in your browser (works best on mobile or desktop with camera
 
 Install **VeroQA AI Vision** natively on your Android device for full-screen CameraX scanning, real-time Amazon Rekognition scene analysis (faces, objects, environment, and visible text), and automatic spoken descriptions powered by Amazon Polly.
 
-> **⬇️ Direct Download:** **[Download app-debug.apk (11.6 MB)](https://github.com/roshandalabehera894-a11y/VeroQa/raw/main/app-debug.apk)**
+> **⬇️ Direct Download:** **[Download VeroQa.apk (11.6 MB)](https://github.com/roshandalabehera894-a11y/VeroQa/raw/main/VeroQa.apk)**
 >
-> [![Download VeroQA APK](https://img.shields.io/badge/⬇%20Download%20VeroQA%20APK-app--debug.apk%20(11.6%20MB)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/roshandalabehera894-a11y/VeroQa/raw/main/app-debug.apk)
+> [![Download VeroQA APK](https://img.shields.io/badge/⬇%20Download%20VeroQA%20APK-VeroQa.apk%20(11.6%20MB)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/roshandalabehera894-a11y/VeroQa/raw/main/VeroQa.apk)
 
 | Detail | Info |
 | :--- | :--- |
-| **File** | [`app-debug.apk`](https://github.com/roshandalabehera894-a11y/VeroQa/raw/main/app-debug.apk) |
+| **File** | [`VeroQa.apk`](https://github.com/roshandalabehera894-a11y/VeroQa/raw/main/VeroQa.apk) |
 | **Build Type** | Debug APK (Version 3.0) |
 | **File Size** | 11.6 MB |
 | **Minimum Android** | Android 7.0+ (API 24) |
@@ -45,7 +45,7 @@ Install **VeroQA AI Vision** natively on your Android device for full-screen Cam
 | **Key Features** | Live rear-camera scanning, face/object/scene/text detection (Amazon Rekognition), and natural spoken audio output (Amazon Polly) |
 
 ### How to Install on Android
-1. Tap the **Download VeroQA APK** button above to download `app-debug.apk` directly to your phone.
+1. Tap the **Download VeroQA APK** button above to download `VeroQa.apk` directly to your phone.
 2. Open the downloaded file from your notifications or **Downloads** folder.
 3. If prompted, allow **Install unknown apps** for your browser or file manager.
 4. Launch **VeroQA**, grant **Camera** permission, and tap **Scan Now** (or **Auto Scan**).
